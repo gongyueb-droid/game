@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>五十音ぷにぷにカウンター</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f5f9;
+      --fg: #222;
+      --accent: #ff9ecb;
+      --card: #ffffff;
+      --border: #e0e0ea;
+      --btn-size: 56px;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue",
+        "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #fff7fb 0, #f5f5f9 45%, #ececf3 100%);
+      color: var(--fg);
+      display: flex;
+      min-height: 100vh;
+      flex-direction: column;
+    }
+
+    .app {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 12px 12px 24px;
+      box-sizing: border-box;
+    }
+
+    header {
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      margin: 0 0 4px;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+      color: #666;
+    }
+
+    .panel {
+      background: var(--card);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      padding: 10px;
+      box-sizing: border-box;
+      box-shadow:
+        0 8px 18px rgba(0, 0, 0, 0.06),
+        0 0 0 1px rgba(255, 255, 255, 0.8);
+    }
+
+    /* 縦書きっぽいレイアウト：右から左に列が並ぶ */
+    .kana-grid {
+      display: flex;
+      flex-direction: row-reverse; /* 右から左へ列を並べる */
+      align-items: flex-start;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 2px 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .kana-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kana-spacer {
+      width: var(--btn-size);
+      height: var(--btn-size);
+    }
+
+    .kana-button {
+      position: relative;
+      width: var(--btn-size);
+      height: var(--btn-size);
+      border-radius: 18px;
+      border: none;
+      background: linear-gradient(145deg, #ffffff, #f3f2ff);
+      box-shadow:
+        3px 3px 7px rgba(138, 138, 171, 0.45),
+        -3px -3px 7px rgba(255, 255, 255, 0.9);
+      color: #333;
+      cursor: pointer;
+      padding: 0;
+      overflow: hidden;
+      touch-action: manipulation;
+      transition:
+        transform 0.07s ease-out,
+        box-shadow 0.07s ease-out,
+        background 0.07s ease-out;
+    }
+
+    .kana-button:active {
+      transform: translateY(1px) scale(0.97);
+      box-shadow:
+        1px 1px 3px rgba(138, 138, 171, 0.6),
+        -1px -1px 3px rgba(255, 255, 255, 0.9),
+        inset 1px 1px 2px rgba(255, 255, 255, 0.8);
+    }
+
+    .kana-inner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      pointer-events: none;
+    }
+
+    .kana-char {
+      font-size: 1.3rem;
+      line-height: 1;
+    }
+
+    .kana-count {
+      font-size: 0.7rem;
+      color: #555;
+    }
+
+    .info-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      font-size: 0.7rem;
+      color: #777;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .info-left span {
+      margin-right: 8px;
+      white-space: nowrap;
+    }
+
+    .info-right {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .small-button {
+      padding: 4px 10px;
+      font-size: 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: #555;
+      cursor: pointer;
+      box-shadow:
+        1px 1px 3px rgba(0, 0, 0, 0.12),
+        -1px -1px 2px rgba(255, 255, 255, 0.9);
+    }
+
+    .small-button.danger {
+      border-color: #ffb5b5;
+      color: #c00;
+      background: linear-gradient(145deg, #fffafa, #ffe5e5);
+    }
+
+    @media (min-width: 768px) {
+      h1 {
+        font-size: 1.4rem;
+      }
+      .subtitle {
+        font-size: 0.85rem;
+      }
+      .kana-char {
+        font-size: 1.4rem;
+      }
+      .kana-count {
+        font-size: 0.75rem;
+      }
+      :root {
+        --btn-size: 60px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>五十音ぷにぷにカウンター</h1>
+      <div class="subtitle">
+        五十音＋濁音＋半濁音をぜんぶ一枚にまとめたよ。<br />
+        軽くタップでカウント、ぎゅっと長押しでその文字だけリセット。
+      </div>
+    </header>
+
+    <div class="panel">
+      <div class="kana-grid" id="kana-grid"></div>
+
+      <div class="info-bar">
+        <div class="info-left">
+          <span id="total-count">合計タップ数: 0</span>
+          <span id="last-char">最後に押した文字: なし</span>
+        </div>
+        <div class="info-right">
+          <button class="small-button" id="export-json">JSONコピー</button>
+          <button class="small-button danger" id="reset-all">全リセット</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 列ごとのかな（上から下に読む / 右から左に列が並ぶ）
+    const kanaColumns = [
+      // 清音
+      ["あ", "い", "う", "え", "お"],
+      ["か", "き", "く", "け", "こ"],
+      ["さ", "し", "す", "せ", "そ"],
+      ["た", "ち", "つ", "て", "と"],
+      ["な", "に", "ぬ", "ね", "の"],
+      ["は", "ひ", "ふ", "へ", "ほ"],
+      ["ま", "み", "む", "め", "も"],
+      ["や", "", "ゆ", "", "よ"],
+      ["ら", "り", "る", "れ", "ろ"],
+      ["わ", "", "", "", "を"],
+      ["ん", "", "", "", ""],
+
+      // 濁音
+      ["が", "ぎ", "ぐ", "げ", "ご"],
+      ["ざ", "じ", "ず", "ぜ", "ぞ"],
+      ["だ", "ぢ", "づ", "で", "ど"],
+      ["ば", "び", "ぶ", "べ", "ぼ"],
+
+      // 半濁音
+      ["ぱ", "ぴ", "ぷ", "ぺ", "ぽ"]
+    ];
+
+    const STORAGE_KEY = "kanaTapCounts_puni_v2";
+    let counts = {};
+
+    // 既存データ読み込み
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) counts = JSON.parse(saved);
+    } catch (e) {
+      counts = {};
+    }
+
+    function saveCounts() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(counts));
+      } catch (e) {
+        console.warn("保存に失敗しました", e);
+      }
+    }
+
+    function getCount(char) {
+      return counts[char] || 0;
+    }
+
+    function setCount(char, value) {
+      if (value <= 0) {
+        delete counts[char];
+      } else {
+        counts[char] = value;
+      }
+      saveCounts();
+      updateSummary();
+    }
+
+    function updateSummary(lastChar) {
+      const total = Object.values(counts).reduce((a, b) => a + b, 0);
+      document.getElementById("total-count").textContent =
+        "合計タップ数: " + total;
+      if (lastChar !== undefined) {
+        document.getElementById("last-char").textContent =
+          "最後に押した文字: " + (lastChar || "なし");
+      }
+    }
+
+// 回数に応じたぷに色（5回ごとに色相チェンジ）
+const COLOR_HUES = [
+  330, // ピンク
+  35,  // オレンジ
+  210, // 水色〜青
+  130  // みどり
+];
+
+function colorForCount(count) {
+  if (count <= 0) {
+    return {
+      bg: "linear-gradient(145deg, #ffffff, #f3f2ff)"
+    };
+  }
+
+  const capped = Math.min(count, 20);
+
+  const segmentSize = 5; // 5回ごとに色相を変える
+  const segmentIndex = Math.floor((capped - 1) / segmentSize); // 0〜3
+  const stepInSegment = (capped - 1) % segmentSize;            // 0〜4
+
+  const baseHue =
+    COLOR_HUES[segmentIndex] ?? COLOR_HUES[COLOR_HUES.length - 1];
+
+  // 同じ色相の中で「薄い→濃い」に変化
+  const t = stepInSegment / (segmentSize - 1); // 0〜1 の割合
+
+  const sat = 60 + t * 25;     // 60〜85
+  const light1 = 98 - t * 10;  // 98〜88（明るめ）
+  const light2 = 92 - t * 22;  // 92〜70（ちょい濃いめ）
+
+  const c1 = `hsl(${baseHue}, ${sat}%, ${light1}%)`;
+  const c2 = `hsl(${baseHue}, ${sat}%, ${light2}%)`;
+
+  return {
+    bg: `linear-gradient(145deg, ${c1}, ${c2})`
+  };
+}
+
+    function applyColor(btn, count) {
+      const { bg } = colorForCount(count);
+      btn.style.background = bg;
+    }
+
+    // ボタン生成
+    function createButtons() {
+      const grid = document.getElementById("kana-grid");
+      grid.innerHTML = "";
+
+      kanaColumns.forEach((column) => {
+        const colDiv = document.createElement("div");
+        colDiv.className = "kana-column";
+
+        column.forEach((char) => {
+          if (!char) {
+            const spacer = document.createElement("div");
+            spacer.className = "kana-spacer";
+            colDiv.appendChild(spacer);
+            return;
+          }
+
+          const btn = document.createElement("button");
+          btn.className = "kana-button";
+          btn.dataset.char = char;
+
+          const inner = document.createElement("div");
+          inner.className = "kana-inner";
+
+          const spanChar = document.createElement("div");
+          spanChar.className = "kana-char";
+          spanChar.textContent = char;
+
+          const spanCount = document.createElement("div");
+          spanCount.className = "kana-count";
+          spanCount.textContent = getCount(char);
+
+          inner.appendChild(spanChar);
+          inner.appendChild(spanCount);
+          btn.appendChild(inner);
+          colDiv.appendChild(btn);
+
+          // 初期色
+          applyColor(btn, getCount(char));
+
+          // 長押し判定用
+          btn._pressStart = 0;
+
+          const markStart = () => {
+            btn._pressStart = Date.now();
+          };
+
+          // スマホでもPCでも「押し始め」を記録
+          btn.addEventListener("touchstart", markStart, { passive: true });
+          btn.addEventListener("mousedown", markStart);
+
+          // クリック時に「短いか・長いか」で分岐
+          btn.addEventListener("click", () => {
+            const c = btn.dataset.char;
+            const now = Date.now();
+            const start = btn._pressStart || now;
+            const delta = now - start;
+            btn._pressStart = 0;
+
+            // 0.5秒以上押されていたら長押しとして扱う
+            if (delta > 500) {
+              // 個別リセット
+              setCount(c, 0);
+              spanCount.textContent = 0;
+              applyColor(btn, 0);
+              updateSummary(c);
+            } else {
+              // 通常タップで +1
+              const newCount = getCount(c) + 1;
+              setCount(c, newCount);
+              spanCount.textContent = newCount;
+              applyColor(btn, newCount);
+              updateSummary(c);
+            }
+          });
+        });
+
+        grid.appendChild(colDiv);
+      });
+
+      updateSummary();
+    }
+
+    // 全リセット
+    function setupReset() {
+      const resetBtn = document.getElementById("reset-all");
+      resetBtn.addEventListener("click", () => {
+        if (!confirm("すべてのカウントをリセットしますか？")) return;
+        counts = {};
+        saveCounts();
+        document
+          .querySelectorAll(".kana-button")
+          .forEach((btn) => applyColor(btn, 0));
+        document
+          .querySelectorAll(".kana-count")
+          .forEach((span) => (span.textContent = "0"));
+        updateSummary("");
+      });
+    }
+
+    // JSONコピー
+    function setupExport() {
+      const btn = document.getElementById("export-json");
+      btn.addEventListener("click", async () => {
+        const json = JSON.stringify(counts, null, 2);
+        try {
+          await navigator.clipboard.writeText(json);
+          alert("コピーしました");
+        } catch (e) {
+          alert(
+            "クリップボードへのコピーに失敗したよ。このあと表示される内容を自分で選択してコピーしてね。\n\n" +
+              json
+          );
+        }
+      });
+    }
+
+    // 初期化
+    createButtons();
+    setupReset();
+    setupExport();
+  </script>
+</body>
+</html>
